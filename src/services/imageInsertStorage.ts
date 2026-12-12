@@ -4,7 +4,8 @@ import { imageId as makeImageId } from '../utils/id';
 import { IMAGES_SUBDIR } from '../utils/appDocumentUri';
 
 function noteImagesDir(noteId: string): string {
-  return `${FileSystem.documentDirectory ?? ''}${IMAGES_SUBDIR}${encodeURIComponent(noteId)}/`;
+  if (!FileSystem.documentDirectory) throw new Error('Image storage unavailable');
+  return `${FileSystem.documentDirectory}${IMAGES_SUBDIR}${encodeURIComponent(noteId)}/`;
 }
 
 async function ensureDir(noteId: string): Promise<void> {
@@ -45,8 +46,8 @@ async function copyAssetToNote(
     return {
       id,
       uri: dest,
-      width: asset.width ?? 800,
-      height: asset.height ?? 600,
+      width: asset.width > 0 ? asset.width : 800,
+      height: asset.height > 0 ? asset.height : 600,
     };
   } catch (error) {
     if (__DEV__) console.warn('[imageInsertStorage] copy failed', error);
@@ -58,6 +59,7 @@ export async function pickFromLibrary(noteId: string): Promise<PickedImageResult
   // The system picker grants access to the selected item; full photo-library
   // access is not required and can be denied even when picking is allowed.
   const result = await ImagePicker.launchImageLibraryAsync({
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     mediaTypes: ['images'],
     allowsEditing: false,
     quality: 1,
@@ -65,13 +67,13 @@ export async function pickFromLibrary(noteId: string): Promise<PickedImageResult
   });
   if (result.canceled) return null;
   const asset = result.assets?.[0];
-  if (!asset) return null;
+  if (!asset) throw new Error('Missing picked image');
   return copyAssetToNote(noteId, asset);
 }
 
 export async function pickFromCamera(noteId: string): Promise<PickedImageResult | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) return null;
+  if (!permission.granted) throw new Error('camera-access-denied');
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'],
     allowsEditing: false,
@@ -80,7 +82,7 @@ export async function pickFromCamera(noteId: string): Promise<PickedImageResult 
   });
   if (result.canceled) return null;
   const asset = result.assets?.[0];
-  if (!asset) return null;
+  if (!asset) throw new Error('Missing picked image');
   return copyAssetToNote(noteId, asset);
 }
 

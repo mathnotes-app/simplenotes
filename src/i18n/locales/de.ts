@@ -179,6 +179,11 @@ export const de: Strings = {
     couldNotOpenRatingsTitle: 'Bewertungen konnten nicht geöffnet werden',
   },
   editor: {
+    colorWheel: "Farbkreis",
+    extractPages: "Seiten extrahieren",
+    pageRangeHint: "Seiten oder Bereiche eingeben, z. B. 1, 3-5.",
+    cameraAccess: "Erlaube den Kamerazugriff in den Einstellungen, um ein Foto aufzunehmen.",
+    cameraSettings: "Einstellungen",
     openSplit: "Weitere Notiz nebeneinander öffnen",
     closeSplit: "Zweite Notiz schließen",
     chooseSplitNote: "Notiz auswählen",

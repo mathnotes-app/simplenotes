@@ -27,7 +27,7 @@ function notebook(pages) {
   };
 }
 
-function harness(files = {}, { mergePdfFiles, preparePdfForRendering } = {}) {
+function harness(files = {}, { mergePdfFiles, preparePdfForRendering, vectorExport } = {}) {
   const printCalls = [];
   const batchCalls = [];
   const projectionCalls = [];
@@ -53,6 +53,7 @@ function harness(files = {}, { mergePdfFiles, preparePdfForRendering } = {}) {
     },
   };
   const mobileInk = {
+    supportsVectorPdfExport: () => !!vectorExport,
     async projectDocumentPages(payloads, height, indices) {
       projectionCalls.push({ payloads, height, indices });
       return indices.map(index => 'projected-' + index);
@@ -93,6 +94,7 @@ function harness(files = {}, { mergePdfFiles, preparePdfForRendering } = {}) {
       if (name === '../utils/continuousAssets') return { indexAssetsByPage };
       if (name === '../utils/visualLayerOrder') return { overlayLayerBoundaries };
       if (name === '../utils/paperSpacing') return { pageBackgroundType };
+      if (name === './vectorNotebookExport') return { exportVectorNotebook: vectorExport };
       if (name === './pdfExportHtml') {
         return {
           buildPdfHtml,
@@ -363,4 +365,74 @@ test('each bounded export batch projects from the entire notebook, ignoring stal
   }
   assert.deepEqual(Array.from(h.projectionCalls[1].indices), [8]);
   assert.deepEqual(Array.from(h.batchCalls[1][0]), ['projected-8']);
+});
+
+
+test('exports through the vector writer with the prepared original PDF', async () => {
+  const data = notebook([{ pageType: 'pdf', pdfPageNumber: 1 }]);
+  const writes = [];
+  const h = harness({}, {
+    preparePdfForRendering: () => 'file:///render-copy.pdf',
+    vectorExport: async (...args) => {
+      writes.push(args);
+      return 'file:///vector.pdf';
+    },
+  });
+  const result = await h.exportNotebookAsPdf({
+    data, pdfBackgroundUri: 'file:///source.pdf', filename: 'Plans',
+  });
+  assert.equal(result.uri, 'file:///vector.pdf');
+  assert.deepEqual(writes, [[data, 'file:///render-copy.pdf', undefined, 2, [0]]]);
+  assert.equal(h.printCalls.length, 0);
+  assert.equal(h.batchCalls.length, 0);
+});
+
+test('extracts nonconsecutive pages using source indexes and original PDF numbers', async () => {
+  const data = notebook([{}, { pageType: 'pdf', pdfPageNumber: 8 }, {}, { pageType: 'pdf', pdfPageNumber: 3 }]);
+  const h = harness();
+  const result = await h.exportNotebookAsPdf({
+    data, pageIndexes: [1, 3], pdfBackgroundUri: 'file:///plans.pdf', filename: 'Plans',
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(h.projectionCalls[0].indices, [1, 3]);
+  assert.deepEqual(h.batchCalls[0][6], [7, 2]);
+  assert.equal(h.projectionCalls[0].payloads.length, 4);
+  for (const pageIndexes of [[], [4], [-1], [1.5]]) {
+    assert.equal((await h.exportNotebookAsPdf({ data, pageIndexes, filename: 'Plans' })).ok, false);
+  }
+  assert.equal(h.printCalls.length, 1);
+});
+
+test('vector extraction keeps the original PDF page, ink and text together', async () => {
+  const exports = {};
+  const output = [];
+  const source = ts.transpileModule(
+    readFileSync(new URL('../src/services/vectorNotebookExport.ts', import.meta.url), 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  vm.runInNewContext(source, {
+    exports,
+    require(name) {
+      if (name === '@mathnotes/mobile-ink') return {
+        createPdfInkProjector: payloads => index => payloads[index],
+        splitProjectedPageByLayers: ink => [ink, 'after'],
+        writeVectorPdf: async (_, count, pageAt) => {
+          for (let i = 0; i < count; i++) output.push(await pageAt(i));
+          return 'file:///selection.pdf';
+        },
+      };
+      if (name === '../utils/continuousAssets') return { indexAssetsByPage };
+      if (name === '../utils/visualLayerOrder') return { textLayerOrder: () => 3 };
+      if (name === '../utils/paperSpacing') return { pageBackgroundType };
+      if (name === './pdfExportHtml') return { NOTE_PAGE_WIDTH: 820, NOTE_PAGE_HEIGHT: 1061 };
+      throw new Error(name);
+    },
+  });
+  const data = notebook([{}, { pageType: 'pdf', pdfPageNumber: 12, data: 'second',
+    textBoxes: [{ id: 'box', x: 20, y: 30, width: 100, height: 60, content: 'Measurements' }] },
+    {}, { pageType: 'pdf', pdfPageNumber: 2, data: 'fourth' }]);
+  await exports.exportVectorNotebook(data, 'file:///plans.pdf', 'pdf', 2, [1, 3]);
+  assert.deepEqual(output.map(p => [p.pdfPage, p.layers[0].drawing]), [[12, 'second'], [2, 'fourth']]);
+  assert.equal(output[0].layers[1].text, 'Measurements');
+  assert.equal(output[1].layers.length, 1);
 });

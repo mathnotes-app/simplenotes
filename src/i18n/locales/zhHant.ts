@@ -177,6 +177,11 @@ export const zhHant: Strings = {
     couldNotOpenRatingsTitle: '無法開啟評分',
   },
   editor: {
+    colorWheel: "色輪",
+    extractPages: "擷取頁面",
+    pageRangeHint: "輸入頁碼或範圍，例如 1, 3-5。",
+    cameraAccess: "請在設定中允許取用相機以拍照。",
+    cameraSettings: "設定",
     openSplit: "並排開啟另一篇筆記",
     closeSplit: "關閉第二篇筆記",
     chooseSplitNote: "選擇筆記",
