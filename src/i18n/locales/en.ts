@@ -179,6 +179,11 @@ export const en = {
     couldNotOpenRatingsTitle: 'Could not open ratings',
   },
   editor: {
+    colorWheel: "Color wheel",
+    extractPages: "Extract pages",
+    pageRangeHint: "Enter pages or ranges, e.g. 1, 3-5.",
+    cameraAccess: "Allow camera access in Settings to take a photo.",
+    cameraSettings: "Settings",
     openSplit: "Open another note beside this one",
     closeSplit: "Close second note",
     chooseSplitNote: "Choose a note",

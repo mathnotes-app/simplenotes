@@ -31,6 +31,7 @@ export interface ExportOptions {
   pdfBackgroundUri?: string | null;
   backgroundType?: string;
   filename: string;
+  pageIndexes?: number[];
 }
 
 function delay(ms: number): Promise<void> {
@@ -271,6 +272,10 @@ export async function exportNotebookAsPdf(
     return { ok: false, error: 'Empty notebook' };
   }
 
+  const selected = options.pageIndexes ?? data.pages.map((_, i) => i);
+  if (!selected.length || selected.some(i => !Number.isInteger(i) || i < 0 || i >= data.pages.length)) {
+    return { ok: false, error: 'Invalid page selection' };
+  }
   const passUris: string[] = [];
   let mergedUri: string | null = null;
   try {
@@ -278,24 +283,21 @@ export async function exportNotebookAsPdf(
     const pixelRatio = PixelRatio.get();
     const nativeScale = Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : 1;
     if (supportsVectorPdfExport()) {
-      mergedUri = await exportVectorNotebook(data, renderPdfUri, backgroundType, nativeScale);
+      mergedUri = await exportVectorNotebook(data, renderPdfUri, backgroundType, nativeScale, selected);
       await sharePdf(mergedUri, filename);
       return { ok: true, uri: mergedUri };
     }
 
     const exportWidth = Math.round(NOTE_PAGE_WIDTH * nativeScale);
     const exportHeight = Math.round(NOTE_PAGE_HEIGHT * nativeScale);
-    const pageCount = data.pages.length;
+    const pageCount = selected.length;
     const indexedAssets = indexAssetsByPage(data.pages, NOTE_PAGE_HEIGHT);
     const layerBoundaries = new Map(indexedAssets.flatMap((page, index) =>
       (page.insertedElements?.length || page.textBoxes?.length)
         ? [[index, overlayLayerBoundaries(page.insertedElements, page.textBoxes)] as const] : []));
 
     for (let start = 0; start < pageCount; start += PRINT_PASS_PAGES) {
-      const pageIndexes = Array.from(
-        { length: Math.min(PRINT_PASS_PAGES, pageCount - start) },
-        (_, offset) => start + offset,
-      );
+      const pageIndexes = selected.slice(start, start + PRINT_PASS_PAGES);
       const rasterUris = await collectExportImages({
         data,
         pageIndexes,

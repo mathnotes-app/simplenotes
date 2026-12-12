@@ -179,6 +179,11 @@ export const it: Strings = {
     couldNotOpenRatingsTitle: 'Impossibile aprire le valutazioni',
   },
   editor: {
+    colorWheel: "Ruota dei colori",
+    extractPages: "Estrai pagine",
+    pageRangeHint: "Inserisci pagine o intervalli, ad es. 1, 3-5.",
+    cameraAccess: "Consenti l’accesso alla fotocamera in Impostazioni per scattare una foto.",
+    cameraSettings: "Impostazioni",
     openSplit: "Apri un’altra nota accanto",
     closeSplit: "Chiudi la seconda nota",
     chooseSplitNote: "Scegli una nota",

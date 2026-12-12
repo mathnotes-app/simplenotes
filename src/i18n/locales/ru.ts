@@ -189,6 +189,11 @@ export const ru: Strings = {
     couldNotOpenRatingsTitle: 'Не удалось открыть оценки',
   },
   editor: {
+    colorWheel: "Цветовой круг",
+    extractPages: "Извлечь страницы",
+    pageRangeHint: "Введите номера страниц или диапазоны, например 1, 3-5.",
+    cameraAccess: "Разрешите доступ к камере в настройках, чтобы сделать фото.",
+    cameraSettings: "Настройки",
     openSplit: "Открыть другую заметку рядом",
     closeSplit: "Закрыть вторую заметку",
     chooseSplitNote: "Выберите заметку",

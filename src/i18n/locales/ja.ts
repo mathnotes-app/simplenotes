@@ -179,6 +179,11 @@ export const ja: Strings = {
     couldNotOpenRatingsTitle: '評価を開けませんでした',
   },
   editor: {
+    colorWheel: "カラーホイール",
+    extractPages: "ページを抽出",
+    pageRangeHint: "ページ番号や範囲を入力してください（例 1, 3-5）。",
+    cameraAccess: "写真を撮るには設定でカメラへのアクセスを許可してください。",
+    cameraSettings: "設定",
     openSplit: "別のノートを並べて開く",
     closeSplit: "2つ目のノートを閉じる",
     chooseSplitNote: "ノートを選択",

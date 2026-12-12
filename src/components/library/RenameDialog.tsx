@@ -20,6 +20,9 @@ export interface RenameDialogProps {
   initialValue: string;
   placeholder?: string;
   confirmLabel?: string;
+  validate?: (value: string) => boolean;
+  hint?: string;
+  onDismiss?: () => void;
   onCancel: () => void;
   onConfirm: (value: string) => void;
 }
@@ -29,12 +32,16 @@ export function RenameDialog({
   title,
   initialValue,
   placeholder,
+  validate,
+  hint,
+  onDismiss,
   confirmLabel = t.common.save,
   onCancel,
   onConfirm,
 }: RenameDialogProps) {
   const theme = useTheme();
   const [value, setValue] = useState(initialValue);
+  const valid = !validate || validate(value);
   const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
@@ -52,6 +59,7 @@ export function RenameDialog({
       animationType="fade"
       statusBarTranslucent
       onRequestClose={onCancel}
+      onDismiss={onDismiss}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -69,7 +77,9 @@ export function RenameDialog({
             ]}
           >
             <Text style={[typography.headline, { color: theme.colors.text }]}>{title}</Text>
+            {hint && <Text style={[typography.caption, { color: valid ? theme.colors.textSecondary : theme.colors.destructive }]}>{hint}</Text>}
             <TextInput
+              selectTextOnFocus={!!validate}
               ref={inputRef}
               value={value}
               onChangeText={setValue}
@@ -86,7 +96,7 @@ export function RenameDialog({
               ]}
               autoCapitalize="sentences"
               returnKeyType="done"
-              onSubmitEditing={() => onConfirm(value)}
+              onSubmitEditing={() => valid && onConfirm(value)}
             />
             <View style={styles.row}>
               <Pressable
@@ -96,7 +106,8 @@ export function RenameDialog({
                 <Text style={[typography.headline, { color: theme.colors.text }]}>{t.common.cancel}</Text>
               </Pressable>
               <Pressable
-                style={[styles.button, { backgroundColor: theme.colors.accent }]}
+                disabled={!valid}
+                style={[styles.button, { backgroundColor: theme.colors.accent, opacity: valid ? 1 : 0.4 }]}
                 onPress={() => onConfirm(value)}
               >
                 <Text style={[typography.headline, { color: '#FFFFFF' }]}>{confirmLabel}</Text>

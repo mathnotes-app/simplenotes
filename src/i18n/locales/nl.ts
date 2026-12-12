@@ -179,6 +179,11 @@ export const nl: Strings = {
     couldNotOpenRatingsTitle: 'Kon beoordelingen niet openen',
   },
   editor: {
+    colorWheel: "Kleurenwiel",
+    extractPages: "Pagina’s uitnemen",
+    pageRangeHint: "Voer pagina’s of bereiken in, bijv. 1, 3-5.",
+    cameraAccess: "Geef in Instellingen toegang tot de camera om een foto te maken.",
+    cameraSettings: "Instellingen",
     openSplit: "Open een andere notitie ernaast",
     closeSplit: "Tweede notitie sluiten",
     chooseSplitNote: "Kies een notitie",

@@ -28,6 +28,7 @@ export interface PageSidebarProps {
   topInset: number;
   bottomInset: number;
   onClose: () => void;
+  onExtract?: () => void;
   onJumpToPage: (pageIndex: number) => void;
   backgroundType: string;
   pdfUri?: string | null;
@@ -46,6 +47,7 @@ export function PageSidebar({
   bottomInset,
   onClose,
   onJumpToPage,
+  onExtract,
   backgroundType,
   pdfUri,
 }: PageSidebarProps) {
@@ -107,7 +109,7 @@ export function PageSidebar({
       >
         <View style={styles.header}>
           <Text style={[typography.footnote, styles.headerText, { color: theme.colors.text }]}>
-            Pages
+            {t.editor.pagesTitle}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -146,6 +148,12 @@ export function PageSidebar({
           </Text>
         </View>
 
+        <Pressable accessibilityRole="button" testID="extract-pdf-pages" disabled={!onExtract}
+          onPress={onExtract} style={{ paddingVertical: spacing.sm, alignItems: 'center' }}>
+          <Text style={[typography.footnote, { color: theme.colors.accent, opacity: onExtract ? 1 : 0.5 }]}>
+            {t.editor.extractPages}
+          </Text>
+        </Pressable>
         <FlatList
           ref={scrollRef}
           data={pages}

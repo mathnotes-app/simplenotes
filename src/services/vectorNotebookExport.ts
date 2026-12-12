@@ -12,13 +12,15 @@ export async function exportVectorNotebook(
   pdfUri: string | undefined,
   backgroundType: string | undefined,
   density: number,
+  selected: number[],
 ): Promise<string> {
   const width = Math.round(NOTE_PAGE_WIDTH * density);
   const height = Math.round(NOTE_PAGE_HEIGHT * density);
   const assets = indexAssetsByPage(data.pages, NOTE_PAGE_HEIGHT);
   const payloads = data.pages.map(page => page.data ?? '{"pages":{}}');
   const projectInk = createPdfInkProjector(payloads, height);
-  return writeVectorPdf(pdfUri, data.pages.length, async index => {
+  return writeVectorPdf(pdfUri, selected.length, async outputIndex => {
+    const index = selected[outputIndex];
     const page = data.pages[index];
     const paper = pageBackgroundType(backgroundType, page.pageType, page.pdfPageNumber);
     const overlays: { order: number; zIndex: number; layer: VectorPdfLayer }[] = [];

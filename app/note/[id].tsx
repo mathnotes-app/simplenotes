@@ -13,6 +13,7 @@ import {
   Alert,
   BackHandler,
   Keyboard,
+  Linking,
   KeyboardAvoidingView,
   Platform,
   PixelRatio,
@@ -69,6 +70,7 @@ import {
   pickFromLibrary,
   type PickedImageResult,
 } from '../../src/services/imageInsertStorage';
+import { pageSelection } from '../../src/utils/pageSelection';
 import { exportNotebookAsPdf } from '../../src/services/exportService';
 import { resolvePdfRenderUri } from '../../src/services/pdfUtilsModule';
 import { recordSuccessfulNoteSave } from '../../src/services/lifecycleService';
@@ -90,6 +92,7 @@ const FINGER_DRAWING_PREF_KEY = 'opennotes.editor.fingerDrawingEnabled';
 
 type EditorAction =
   | { kind: 'insertImage' }
+  | { kind: 'exportPages' }
   | { kind: 'preferences' }
   | { kind: 'rename' };
 
@@ -543,9 +546,11 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
   const handleToolLongPress = useCallback(
     (tool: ToolDescriptor, anchor: ToolbarButtonAnchor) => {
       if (!tool.supportsColor && !tool.supportsWidth) return;
+      selectTool(tool.type);
+      setSelection(null);
       setToolPopover({ descriptor: tool, anchor });
     },
-    [],
+    [selectTool],
   );
 
   const handleChangeToolSettings = useCallback(
@@ -608,8 +613,9 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
   );
 
   const applyInsertedImage = useCallback(
-    async (picked: PickedImageResult) => {
-      if (enginePages.length === 0) return;
+    async (picked: PickedImageResult, viewport: ReturnType<typeof store.getSnapshot>) => {
+      const pageCount = enginePagesRef.current.length;
+      if (!pageCount) throw new Error('No page available for image');
       const aspect = picked.width / Math.max(1, picked.height);
       const maxDim = 360;
       let w = picked.width;
@@ -622,8 +628,8 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
         h = maxDim;
         w = h * aspect;
       }
-      const { pageIndex: pageIdx, x, y } = insertImagePosition(store.getSnapshot(), PAGE_WIDTH, PAGE_HEIGHT,
-        enginePages.length, CONTENT_PADDING, w, h, currentPageIndex);
+      const { pageIndex: pageIdx, x, y } = insertImagePosition(viewport, PAGE_WIDTH, PAGE_HEIGHT,
+        pageCount, CONTENT_PADDING, w, h, currentPageIndex);
       const zIndex = Array.from(overlayMapRef.current.values()).reduce(
         (highest, overlay) => overlay.insertedElements.reduce((value, asset) => Math.max(value, asset.zIndex ?? 0), highest), 0,
       ) + 1;
@@ -656,42 +662,40 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
       }));
       setSelection({ type: 'image', pageIndex: pageIdx, id: element.id });
     },
-    [currentPageIndex, enginePages.length, mutateOverlay, store],
+    [currentPageIndex, mutateOverlay],
   );
 
-  const handleInsertFromLibrary = useCallback(async () => {
-    if (!id) return;
-    setAction(null);
+  const pendingPicker = useRef<'library' | 'camera' | null>(null);
+  const presentPicker = async () => {
+    const source = pendingPicker.current;
+    pendingPicker.current = null;
+    if (!source || !id) return;
     try {
-      const picked = await pickFromLibrary(id);
-      if (picked) {
-        await applyInsertedImage(picked);
-        selectTool('select');
-        return;
-      }
+      // A full-screen camera can change layout or orientation while the note is hidden.
+      const viewport = store.getSnapshot();
+      const picked = await (source === 'camera' ? pickFromCamera(id) : pickFromLibrary(id));
+      if (!picked || !isMountedRef.current) return;
+      await applyInsertedImage(picked, viewport);
+      selectTool('select');
     } catch (error) {
-      if (__DEV__) console.warn('[NoteScreen] insert from library failed', error);
-      Alert.alert(t.editor.insertImageTitle,
-        error instanceof Error && error.message === 'photo-access-denied' ? t.preferences.photoAccess : t.common.pleaseTryAgain);
-    }
-    selectTool('pen');
-  }, [applyInsertedImage, id, selectTool]);
-
-  const handleInsertFromCamera = useCallback(async () => {
-    if (!id) return;
-    setAction(null);
-    try {
-      const picked = await pickFromCamera(id);
-      if (picked) {
-        await applyInsertedImage(picked);
-        selectTool('select');
-        return;
+      if (!isMountedRef.current) return;
+      if (error instanceof Error && error.message === 'camera-access-denied') {
+        Alert.alert(t.editor.takePhoto, t.editor.cameraAccess, [
+          { text: t.common.cancel, style: 'cancel' },
+          { text: t.editor.cameraSettings, onPress: () => void Linking.openSettings().catch(() =>
+            Alert.alert(t.editor.takePhoto, t.common.pleaseTryAgain)) },
+        ]);
+      } else {
+        if (__DEV__) console.warn('[NoteScreen] image insertion failed', error);
+        Alert.alert(t.editor.insertImageTitle, t.common.pleaseTryAgain);
       }
-    } catch (error) {
-      if (__DEV__) console.warn('[NoteScreen] insert from camera failed', error);
     }
-    selectTool('pen');
-  }, [applyInsertedImage, id, selectTool]);
+  };
+  const requestPicker = (source: 'library' | 'camera') => {
+    // UIKit cannot present the picker while the action sheet is dismissing.
+    pendingPicker.current = source;
+    if (Platform.OS !== 'ios') void presentPicker();
+  };
 
   const handleCreateTextBox = useCallback(
     async (pageIndex: number, box: InkTextBox): Promise<boolean> => {
@@ -855,7 +859,8 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
     }
   }, [id]);
 
-  const handleExport = useCallback(async () => {
+  const pendingExport = useRef<number[] | null>(null);
+  const handleExport = useCallback(async (pageIndexes?: number[]) => {
     if (!id || !canvasRef.current || isExporting) return;
     setIsExporting(true);
     try {
@@ -879,6 +884,7 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
         pdfBackgroundUri: metadata?.pdfUri ?? null,
         backgroundType: paperBackgroundType(metadata?.backgroundType ?? 'plain', metadata?.lineSpacing),
         filename,
+        pageIndexes,
       });
       if (!result.ok) {
         Alert.alert(
@@ -1188,6 +1194,7 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
         bottomInset={insets.bottom}
         onClose={() => setIsPageSidebarOpen(false)}
         onJumpToPage={handleJumpToPage}
+        onExtract={isExporting ? undefined : () => setAction({ kind: 'exportPages' })}
       />
 
       <ToolSettingsPopover
@@ -1218,21 +1225,45 @@ function NotePane({ id, paneWidth, isSplit = false, screenOffsetX = 0, onSplit, 
       <ItemActionsMenu
         visible={action?.kind === 'insertImage'}
         title={t.editor.insertImageTitle}
+        onDismiss={() => void presentPicker()}
         actions={[
           {
             key: 'library',
             label: t.editor.chooseFromPhotos,
-            onPress: () => void handleInsertFromLibrary(),
+            onPress: () => requestPicker('library'),
           },
           {
             key: 'camera',
             label: t.editor.takePhoto,
-            onPress: () => void handleInsertFromCamera(),
+            onPress: () => requestPicker('camera'),
           },
         ]}
         onClose={() => {
           setAction(null);
           selectTool('pen');
+        }}
+      />
+
+      <RenameDialog
+        visible={action?.kind === 'exportPages'}
+        title={`${t.editor.exportA11y} PDF · ${t.editor.pagesTitle} (1–${enginePages.length})`}
+        initialValue={String(currentPageIndex + 1)}
+        placeholder="1, 3-5, 8"
+        confirmLabel={t.editor.exportA11y}
+        validate={value => !!pageSelection(value, enginePages.length)}
+        hint={t.editor.pageRangeHint}
+        onDismiss={() => {
+          const indexes = pendingExport.current;
+          pendingExport.current = null;
+          if (indexes) void handleExport(indexes);
+        }}
+        onCancel={() => setAction(null)}
+        onConfirm={value => {
+          const indexes = pageSelection(value, enginePages.length);
+          if (!indexes) return;
+          setAction(null);
+          if (Platform.OS === 'ios') pendingExport.current = indexes;
+          else void handleExport(indexes);
         }}
       />
 

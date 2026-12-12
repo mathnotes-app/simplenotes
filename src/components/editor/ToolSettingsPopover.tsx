@@ -23,6 +23,7 @@ import { HIGHLIGHTER_COLORS, STROKE_COLORS } from '../../theme/colors';
 import { TOOL_BY_TYPE, WIDTH_RANGE } from '../../utils/toolPalette';
 import type { SupportedTool } from '../../utils/toolPalette';
 import type { DockedEdge } from './FloatingToolbar';
+import { InkColorWheel } from './InkColorWheel';
 import { t } from '../../i18n';
 
 const CARD_WIDTH = 288;
@@ -62,6 +63,8 @@ export function ToolSettingsPopover({
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const descriptor = TOOL_BY_TYPE[toolType];
+  const [wheel, setWheel] = useState(false);
+  useEffect(() => { setWheel(false); }, [visible, toolType]);
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export function ToolSettingsPopover({
   const palette = toolType === 'highlighter' ? HIGHLIGHTER_COLORS : STROKE_COLORS;
   const [minWidth, maxWidth] = WIDTH_RANGE[toolType];
 
-  const estimatedHeight = 90 + (descriptor.supportsColor ? 76 : 0) + (toolType === 'eraser' ? 48 : 0) + (descriptor.supportsWidth ? 88 : 0);
+  const estimatedHeight = wheel ? 266 : 110 + (descriptor.supportsColor ? 76 : 0) + (toolType === 'eraser' ? 48 : 0) + (descriptor.supportsWidth ? 88 : 0);
   let left = anchor.screenX + anchor.width / 2 - CARD_WIDTH / 2;
   let top = anchor.screenY + anchor.height + GAP_FROM_ANCHOR;
 
@@ -122,9 +125,19 @@ export function ToolSettingsPopover({
             cardStyle,
           ]}
         >
-          <Text style={[typography.footnote, { color: theme.colors.textSecondary }]}>
-            {descriptor.label}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={[typography.footnote, { color: theme.colors.textSecondary }]}>
+              {descriptor.label}
+            </Text>
+            {descriptor.supportsColor && (
+              <Pressable testID="toggle-color-wheel" hitSlop={8} onPress={() => setWheel(!wheel)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 }}>
+                <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: color,
+                  borderWidth: 1, borderColor: theme.colors.divider }} />
+                <Text style={{ color: theme.colors.accent }}>{wheel ? t.preferences.done : t.editor.colorWheel}</Text>
+              </Pressable>
+            )}
+          </View>
 
           {toolType === 'eraser' ? (
             <View style={styles.segment}>
@@ -160,7 +173,9 @@ export function ToolSettingsPopover({
             </View>
           ) : null}
 
-          {descriptor.supportsColor ? (
+          {descriptor.supportsColor && wheel ? (
+            <InkColorWheel color={color} onChange={color => onChange({ color })} />
+          ) : descriptor.supportsColor ? (
             <View style={styles.colorsRow}>
               {palette.map((swatch) => (
                 <Pressable
@@ -185,7 +200,7 @@ export function ToolSettingsPopover({
             </View>
           ) : null}
 
-          {descriptor.supportsWidth ? (
+          {descriptor.supportsWidth && !wheel ? (
             <WidthControl
               value={width}
               min={minWidth}

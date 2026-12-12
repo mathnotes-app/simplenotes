@@ -177,6 +177,11 @@ export const zhHans: Strings = {
     couldNotOpenRatingsTitle: '无法打开评价',
   },
   editor: {
+    colorWheel: "色轮",
+    extractPages: "提取页面",
+    pageRangeHint: "输入页码或范围，例如 1, 3-5。",
+    cameraAccess: "请在设置中允许访问相机以拍照。",
+    cameraSettings: "设置",
     openSplit: "并排打开另一篇笔记",
     closeSplit: "关闭第二篇笔记",
     chooseSplitNote: "选择笔记",

@@ -179,6 +179,11 @@ export const ko: Strings = {
     couldNotOpenRatingsTitle: '평가를 열지 못했습니다',
   },
   editor: {
+    colorWheel: "색상환",
+    extractPages: "페이지 추출",
+    pageRangeHint: "페이지 번호나 범위를 입력하세요. 예시 1, 3-5",
+    cameraAccess: "사진을 찍으려면 설정에서 카메라 접근을 허용하세요.",
+    cameraSettings: "설정",
     openSplit: "다른 노트를 나란히 열기",
     closeSplit: "두 번째 노트 닫기",
     chooseSplitNote: "노트 선택",
